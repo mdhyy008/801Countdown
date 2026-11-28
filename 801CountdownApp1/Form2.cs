@@ -18,6 +18,7 @@ namespace _801CountdownApp1
         public event Action<int> PaddingValueChanged;
         public event Action<Color, Color> ColorChanged;
         public event Action<CountdownStyleKind> CountdownStyleChanged;
+        public event Action<BackgroundImageMode> ImageModeChanged;
         public Font CurrentLabelFont { get; set; }
         private const int EM_SETCUEBANNER = 0x1501;
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -32,6 +33,13 @@ namespace _801CountdownApp1
         private FlowLayoutPanel presenterModePanel;
         private Button buttonPresenterCom;
         private Button buttonPresenterKeys;
+        private Button buttonDetectLog;
+        private Label[] statusValueLabels;
+        private Button buttonElevateRestart;
+        private System.Windows.Forms.Timer detectLogTimer;
+        private System.Windows.Forms.Timer statusTimer;
+        private Form1 detectLogMain;
+        private bool detectLogRecording;
         private bool presenterKeysMode;
         private Image qrImage;
         private SidebarNavButton[] navButtons;
@@ -44,6 +52,16 @@ namespace _801CountdownApp1
             trackBarOpacity.Scroll += TrackBarOpacity_Scroll;
             trackBarFontSize.Scroll += TrackBarFontSize_Scroll;
             trackBarPadding.Scroll += TrackBarPadding_Scroll;
+            this.FormClosed += (s, e) =>
+            {
+                if (detectLogRecording) detectLogMain?.StopDetectionLog();
+                detectLogTimer?.Stop();
+                detectLogTimer?.Dispose();
+                detectLogTimer = null;
+                statusTimer?.Stop();
+                statusTimer?.Dispose();
+                statusTimer = null;
+            };
         }
 
         private void ButtonFont_Click(object sender, EventArgs e)
@@ -166,6 +184,8 @@ namespace _801CountdownApp1
             key.SetValue("TimeUnit", comboBoxUnit.SelectedIndex);
             key.SetValue("Opacity", trackBarOpacity.Value);
             key.SetValue("PPTAuto", checkBoxPPTAuto.Checked ? 1 : 0);
+            key.SetValue("SmartPptTiming", checkBoxSmartPpt.Checked ? 1 : 0);
+            key.SetValue("ShowInTaskbar", checkBoxShowTaskbar.Checked ? 1 : 0);
             key.SetValue("ShowSlideInfo", checkBoxShowSlideInfo.Checked ? 1 : 0);
             key.SetValue("Sound", checkBoxSound.Checked ? 1 : 0);
             key.SetValue("Flash", checkBox2.Checked ? 1 : 0);
@@ -230,6 +250,7 @@ namespace _801CountdownApp1
             using (var form4 = new Form4())
             {
                 form4.StyleSelected += style => CountdownStyleChanged?.Invoke(style);
+                form4.ImageModeChanged += mode => ImageModeChanged?.Invoke(mode);
                 form4.ShowDialog();
             }
         }
@@ -302,6 +323,7 @@ namespace _801CountdownApp1
                 object timeUnit = key.GetValue("TimeUnit");
                 object opacity = key.GetValue("Opacity");
                 object pptAuto = key.GetValue("PPTAuto");
+                object showTaskbar = key.GetValue("ShowInTaskbar");
                 object showSlideInfo = key.GetValue("ShowSlideInfo");
                 object sound = key.GetValue("Sound");
                 object foreColor = key.GetValue("ForeColor");
@@ -315,6 +337,9 @@ namespace _801CountdownApp1
                 if (timeUnit != null) comboBoxUnit.SelectedIndex = (int)timeUnit;
                 if (opacity != null) trackBarOpacity.Value = (int)opacity;
                 if (pptAuto != null) checkBoxPPTAuto.Checked = ((int)pptAuto) == 1;
+                object smartTiming = key.GetValue("SmartPptTiming");
+                checkBoxSmartPpt.Checked = smartTiming == null || (int)smartTiming == 1;
+                checkBoxShowTaskbar.Checked = showTaskbar != null && (int)showTaskbar == 1;
                 if (showSlideInfo != null) checkBoxShowSlideInfo.Checked = ((int)showSlideInfo) == 1;
                 if (sound != null) checkBoxSound.Checked = ((int)sound) == 1;
                 if (foreColor != null) textBoxForeColor.Text = ColorTranslator.ToHtml(Color.FromArgb((int)foreColor));
@@ -472,7 +497,34 @@ namespace _801CountdownApp1
             remoteLayout.Controls.Add(labelPresenterMode, 0, 3);
             remoteLayout.Controls.Add(presenterModePanel, 1, 3);
             remoteLayout.SetColumnSpan(presenterModePanel, 3);
+
+            // 关于页：生成检测日志
+            buttonDetectLog = new Button();
+            buttonDetectLog.Text = "生成检测日志";
+            buttonDetectLog.AutoSize = true;
+            buttonDetectLog.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            buttonDetectLog.Padding = new Padding(16, 5, 16, 5);
+            buttonDetectLog.Margin = new Padding(4, 8, 4, 4);
+            buttonDetectLog.FlatStyle = FlatStyle.Flat;
+            buttonDetectLog.FlatAppearance.BorderSize = 1;
+            buttonDetectLog.FlatAppearance.BorderColor = Color.Black;
+            buttonDetectLog.UseVisualStyleBackColor = false;
+            buttonDetectLog.Font = new Font("微软雅黑", 9F, FontStyle.Bold);
+            buttonDetectLog.Click += ButtonDetectLog_Click;
+            aboutLayout.RowCount = 8;
+            aboutLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            aboutLayout.Controls.Add(buttonDetectLog, 0, 7);
+            aboutLayout.SetColumnSpan(buttonDetectLog, 2);
+
+            BuildStatusSection();
+            // 运行状态页：停留时每 2 秒刷新一次，离开该页立即停止
+            statusTimer = new System.Windows.Forms.Timer { Interval = 2000 };
+            statusTimer.Tick += (s2, e2) => RefreshStatusValues();
+
             LoadConfigFromRegistry();
+            // 智能计时只对全屏自动计时生效，未开启自动计时时置灰
+            checkBoxSmartPpt.Enabled = checkBoxPPTAuto.Checked;
+            checkBoxPPTAuto.CheckedChanged += (s, args) => checkBoxSmartPpt.Enabled = checkBoxPPTAuto.Checked;
             SendMessage(textBoxWebPassword.Handle, EM_SETCUEBANNER, IntPtr.Zero, "无密码");
             UpdateOpacityLabel();
             textBoxIP.Text = GetLocalIPAddress();
@@ -497,8 +549,8 @@ namespace _801CountdownApp1
             buttonQr.Image = CreateQrIcon();
             // 侧边栏导航
             labelAboutVersionVal.Text = GetBuildVersion();
-            navButtons = new[] { navBasic, navAlert, navAppearance, navRemote, navAbout };
-            sections = new Control[] { groupBoxBasic, groupBox2, groupBoxAppearance, groupBox1, groupBoxAbout };
+            navButtons = new[] { navBasic, navAlert, navAppearance, navRemote, navStatus, navAbout };
+            sections = new Control[] { groupBoxBasic, groupBox2, groupBoxAppearance, groupBox1, groupBoxStatus, groupBoxAbout };
             for (int i = 0; i < navButtons.Length; i++)
             {
                 int index = i;
@@ -526,6 +578,268 @@ namespace _801CountdownApp1
             this.CenterToScreen();
         }
 
+        // 运行状态分组：运行权限 + 提权重启，以及当前分辨率等运行时数据
+        private void BuildStatusSection()
+        {
+            statusLayout.RowCount = 0;
+            statusLayout.RowStyles.Clear();
+            statusLayout.Controls.Clear();
+
+            string[] names =
+            {
+                "运行权限：", "屏幕分辨率：", "显示器缩放：", "显示器数量：", "主屏工作区：",
+                "倒计时窗口：", "系统版本：", "程序版本：", "进程架构：", "内存占用：",
+                "全屏检测：", "网页控制器："
+            };
+            statusValueLabels = new Label[names.Length];
+            for (int i = 0; i < names.Length; i++)
+            {
+                var label = new Label();
+                label.AutoSize = true;
+                label.Anchor = AnchorStyles.Left;
+                label.Margin = new Padding(4, 0, 4, 0);
+                label.Font = new Font("微软雅黑", 9F, FontStyle.Bold);
+                label.Text = names[i];
+                statusLayout.RowCount = i + 1;
+                statusLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                statusLayout.Controls.Add(label, 0, i);
+
+                var val = new Label();
+                val.AutoSize = true;
+                val.Anchor = AnchorStyles.Left;
+                val.Margin = new Padding(4, 0, 4, 0);
+                statusValueLabels[i] = val;
+
+                if (i == 0)
+                {
+                    buttonElevateRestart = new Button();
+                    buttonElevateRestart.Text = "提权重启";
+                    buttonElevateRestart.AutoSize = true;
+                    buttonElevateRestart.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+                    buttonElevateRestart.Padding = new Padding(12, 3, 12, 3);
+                    buttonElevateRestart.Margin = new Padding(12, 0, 0, 0);
+                    buttonElevateRestart.FlatStyle = FlatStyle.Flat;
+                    buttonElevateRestart.FlatAppearance.BorderSize = 1;
+                    buttonElevateRestart.FlatAppearance.BorderColor = Color.Black;
+                    buttonElevateRestart.UseVisualStyleBackColor = false;
+                    buttonElevateRestart.Font = new Font("微软雅黑", 9F, FontStyle.Bold);
+                    buttonElevateRestart.Click += (s2, e2) => RestartAsAdmin();
+
+                    var panel = new FlowLayoutPanel();
+                    panel.AutoSize = true;
+                    panel.WrapContents = false;
+                    panel.FlowDirection = FlowDirection.LeftToRight;
+                    panel.Margin = new Padding(4, 0, 4, 0);
+                    panel.Controls.Add(val);
+                    panel.Controls.Add(buttonElevateRestart);
+                    statusLayout.Controls.Add(panel, 1, i);
+                }
+                else
+                {
+                    statusLayout.Controls.Add(val, 1, i);
+                }
+            }
+            RefreshStatusValues();
+        }
+
+        private void RefreshStatusValues()
+        {
+            if (statusValueLabels == null) return;
+
+            bool admin = IsRunningAsAdmin();
+            statusValueLabels[0].Text = admin ? "管理员" : "普通用户";
+            if (buttonElevateRestart != null) buttonElevateRestart.Enabled = !admin;
+
+            Screen screen = Screen.FromControl(this);
+            statusValueLabels[1].Text = $"{screen.Bounds.Width} × {screen.Bounds.Height}";
+            statusValueLabels[2].Text = GetDpiScaleText();
+            statusValueLabels[3].Text = Screen.AllScreens.Length + " 台";
+            statusValueLabels[4].Text = $"{Screen.PrimaryScreen.WorkingArea.Width} × {Screen.PrimaryScreen.WorkingArea.Height}";
+
+            Form1 main = FindMainForm();
+            statusValueLabels[5].Text = main != null
+                ? $"左 {main.Left}，上 {main.Top}，{main.GetDisplayWidth()} × {main.GetDisplayHeight()}"
+                : "未启动";
+
+            statusValueLabels[6].Text = GetOsVersionText();
+            statusValueLabels[7].Text = GetBuildVersion();
+
+            using (var p = System.Diagnostics.Process.GetCurrentProcess())
+            {
+                statusValueLabels[8].Text = (Environment.Is64BitProcess ? "x64" : "x86") + $"（进程 {p.Id}）";
+                statusValueLabels[9].Text = (p.WorkingSet64 / 1024.0 / 1024.0).ToString("0.0") + " MB";
+            }
+
+            if (main == null)
+            {
+                statusValueLabels[10].Text = "未启动";
+                statusValueLabels[11].Text = "未启动";
+            }
+            else
+            {
+                string info = main.GetLastSlideInfo();
+                statusValueLabels[10].Text = main.IsSlideShowPresenting()
+                    ? (string.IsNullOrEmpty(info) ? "放映中（未读到页数）" : $"放映中（页数 {info}）")
+                    : "未检测到放映";
+                statusValueLabels[11].Text = main.IsWebServerRunning()
+                    ? $"运行中（端口 {main.GetWebServerPort()}）"
+                    : "未运行";
+            }
+        }
+
+        private string GetDpiScaleText()
+        {
+            try
+            {
+                uint dpi = GetDpiForWindow(this.Handle);
+                if (dpi > 0) return Math.Round(dpi * 100.0 / 96.0) + "%";
+            }
+            catch { }
+            using (var g = CreateGraphics()) return Math.Round(g.DpiX * 100.0 / 96.0) + "%";
+        }
+
+        private static string GetOsVersionText()
+        {
+            // 应用清单未声明 Win10/11 支持时 Environment.OSVersion 会被垫片降到 6.2（Windows 8），
+            // 必须用 RtlGetVersion 读真实版本
+            Version v;
+            var info = new RTL_OSVERSIONINFOEX { dwOSVersionInfoSize = (uint)Marshal.SizeOf(typeof(RTL_OSVERSIONINFOEX)) };
+            try
+            {
+                RtlGetVersion(ref info);
+                v = new Version((int)info.dwMajorVersion, (int)info.dwMinorVersion, (int)info.dwBuildNumber);
+            }
+            catch
+            {
+                v = Environment.OSVersion.Version;
+            }
+            string name = v.Major == 10 && v.Build >= 22000 ? "Windows 11"
+                : v.Major == 10 ? "Windows 10"
+                : v.Major == 6 && v.Minor == 3 ? "Windows 8.1"
+                : v.Major == 6 && v.Minor == 2 ? "Windows 8"
+                : "Windows " + v;
+            return name + $"（{v.Major}.{v.Minor}.{v.Build}，{(Environment.Is64BitOperatingSystem ? "64 位" : "32 位")}）";
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RTL_OSVERSIONINFOEX
+        {
+            public uint dwOSVersionInfoSize;
+            public uint dwMajorVersion;
+            public uint dwMinorVersion;
+            public uint dwBuildNumber;
+            public uint dwPlatformId;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+            public string szCSDVersion;
+        }
+
+        [DllImport("ntdll.dll")]
+        private static extern int RtlGetVersion(ref RTL_OSVERSIONINFOEX versionInfo);
+
+        private static Form1 FindMainForm()
+        {
+            foreach (Form f in Application.OpenForms)
+            {
+                if (f is Form1 f1) return f1;
+            }
+            return null;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        private static bool IsRunningAsAdmin()
+        {
+            try
+            {
+                using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
+                {
+                    var principal = new System.Security.Principal.WindowsPrincipal(identity);
+                    return principal.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+                }
+            }
+            catch { return false; }
+        }
+
+        // 以管理员权限重新启动本程序，随后退出当前实例
+        private void RestartAsAdmin()
+        {
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = Application.ExecutablePath,
+                    WorkingDirectory = Application.StartupPath,
+                    UseShellExecute = true,
+                    Verb = "runas"
+                };
+                System.Diagnostics.Process.Start(psi);
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                // 1223 = 用户在 UAC 弹窗里点了「否」，保持原样即可
+                if (ex.NativeErrorCode != 1223)
+                {
+                    MessageBox.Show(this, "提权重启失败：" + ex.Message, "提权重启", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                return;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "提权重启失败：" + ex.Message, "提权重启", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            Application.Exit();
+        }
+
+        private void ButtonDetectLog_Click(object sender, EventArgs e)
+        {
+            if (detectLogRecording)
+            {
+                // 手动停止
+                detectLogMain?.StopDetectionLog();
+                FinishDetectLogRecording();
+                return;
+            }
+
+            Form1 main = null;
+            foreach (Form f in Application.OpenForms)
+            {
+                if (f is Form1 f1) { main = f1; break; }
+            }
+            if (main == null) return;
+            if (!main.StartDetectionLog())
+            {
+                MessageBox.Show(this, "无法写入程序目录", "检测日志", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            detectLogMain = main;
+            detectLogRecording = true;
+            buttonDetectLog.Text = "停止记录";
+            if (detectLogTimer == null)
+            {
+                detectLogTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+                detectLogTimer.Tick += (s2, e2) =>
+                {
+                    detectLogMain?.StopDetectionLog();
+                    FinishDetectLogRecording();
+                };
+            }
+            detectLogTimer.Start();
+        }
+
+        private void FinishDetectLogRecording()
+        {
+            detectLogRecording = false;
+            if (detectLogTimer != null)
+            {
+                detectLogTimer.Stop();
+                detectLogTimer.Dispose();
+                detectLogTimer = null;
+            }
+            buttonDetectLog.Text = "生成检测日志";
+        }
+
         private static string GetBuildVersion()
         {
             try
@@ -548,6 +862,16 @@ namespace _801CountdownApp1
                 bool active = i == index;
                 sections[i].Visible = active;
                 navButtons[i].Selected = active;
+            }
+            // 每次切到运行状态页都刷新一遍，并按页启停定时刷新
+            if (navButtons[index] == navStatus)
+            {
+                RefreshStatusValues();
+                statusTimer?.Start();
+            }
+            else
+            {
+                statusTimer?.Stop();
             }
         }
 

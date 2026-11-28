@@ -14,6 +14,16 @@ namespace _801CountdownApp1
         Gradient = 4,
         Outline = 5,
         Transparent = 6,
+        CustomImage = 7,
+    }
+
+    public enum BackgroundImageMode
+    {
+        Tile = 0,
+        Center = 1,
+        Fit = 2,
+        Fill = 3,
+        Stretch = 4,
     }
 
     public static class CountdownStyles
@@ -27,6 +37,7 @@ namespace _801CountdownApp1
             CountdownStyleKind.Gradient,
             CountdownStyleKind.Outline,
             CountdownStyleKind.Transparent,
+            CountdownStyleKind.CustomImage,
         };
 
         public static string GetName(CountdownStyleKind kind)
@@ -39,7 +50,29 @@ namespace _801CountdownApp1
                 case CountdownStyleKind.Gradient: return "渐变";
                 case CountdownStyleKind.Outline: return "描边";
                 case CountdownStyleKind.Transparent: return "透明";
+                case CountdownStyleKind.CustomImage: return "图片";
                 default: return "默认";
+            }
+        }
+
+        public static readonly BackgroundImageMode[] ImageModes =
+        {
+            BackgroundImageMode.Tile,
+            BackgroundImageMode.Center,
+            BackgroundImageMode.Fit,
+            BackgroundImageMode.Fill,
+            BackgroundImageMode.Stretch,
+        };
+
+        public static string GetImageModeName(BackgroundImageMode mode)
+        {
+            switch (mode)
+            {
+                case BackgroundImageMode.Center: return "居中";
+                case BackgroundImageMode.Fit: return "适应";
+                case BackgroundImageMode.Fill: return "填充";
+                case BackgroundImageMode.Stretch: return "拉伸";
+                default: return "平铺";
             }
         }
 
@@ -77,8 +110,79 @@ namespace _801CountdownApp1
             return path;
         }
 
+        // 图片背景五种铺法：平铺、居中、适应（完整可见）、填充（铺满裁边）、拉伸。
+        // 不垫背景色，图片自身的透明像素保持透明
+        private static void DrawCustomImage(Graphics g, Rectangle bounds, Color back, Image image, BackgroundImageMode mode)
+        {
+            if (image == null || bounds.Width <= 0 || bounds.Height <= 0)
+            {
+                using (var fill = new SolidBrush(back))
+                    g.FillRectangle(fill, bounds);
+                return;
+            }
+
+            int iw = image.Width;
+            int ih = image.Height;
+            if (iw <= 0 || ih <= 0)
+                return;
+
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+            switch (mode)
+            {
+                case BackgroundImageMode.Tile:
+                {
+                    using (var brush = new TextureBrush(image, WrapMode.Tile))
+                        g.FillRectangle(brush, bounds);
+                    break;
+                }
+
+                case BackgroundImageMode.Center:
+                {
+                    using (Region old = g.Clip)
+                    {
+                        g.SetClip(bounds, CombineMode.Intersect);
+                        g.DrawImage(image,
+                            bounds.X + (bounds.Width - iw) / 2,
+                            bounds.Y + (bounds.Height - ih) / 2,
+                            iw, ih);
+                        g.Clip = old;
+                    }
+                    break;
+                }
+
+                default:
+                {
+                    float scale;
+                    if (mode == BackgroundImageMode.Stretch)
+                    {
+                        g.DrawImage(image, bounds);
+                        break;
+                    }
+                    if (mode == BackgroundImageMode.Fill)
+                        scale = Math.Max(bounds.Width / (float)iw, bounds.Height / (float)ih);
+                    else
+                        scale = Math.Min(bounds.Width / (float)iw, bounds.Height / (float)ih);
+
+                    float w = iw * scale;
+                    float h = ih * scale;
+                    using (Region old = g.Clip)
+                    {
+                        g.SetClip(bounds, CombineMode.Intersect);
+                        g.DrawImage(image,
+                            bounds.X + (bounds.Width - w) / 2f,
+                            bounds.Y + (bounds.Height - h) / 2f,
+                            w, h);
+                        g.Clip = old;
+                    }
+                    break;
+                }
+            }
+        }
+
         // 主窗口背景。Default 走原有平铺，其余按样式绘制。
-        public static void DrawBackground(Graphics g, Rectangle bounds, CountdownStyleKind kind, Color fore, Color back)
+        public static void DrawBackground(Graphics g, Rectangle bounds, CountdownStyleKind kind, Color fore, Color back, Image customImage = null, BackgroundImageMode imageMode = BackgroundImageMode.Fit)
         {
             if (kind == CountdownStyleKind.Transparent)
                 return;
@@ -87,6 +191,12 @@ namespace _801CountdownApp1
             {
                 using (var brush = new SolidBrush(back))
                     g.FillRectangle(brush, bounds);
+                return;
+            }
+
+            if (kind == CountdownStyleKind.CustomImage)
+            {
+                DrawCustomImage(g, bounds, back, customImage, imageMode);
                 return;
             }
 

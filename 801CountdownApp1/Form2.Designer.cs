@@ -23,6 +23,7 @@ namespace _801CountdownApp1
             this.navAlert = new _801CountdownApp1.SidebarNavButton();
             this.navAppearance = new _801CountdownApp1.SidebarNavButton();
             this.navRemote = new _801CountdownApp1.SidebarNavButton();
+            this.navStatus = new _801CountdownApp1.SidebarNavButton();
             this.navAbout = new _801CountdownApp1.SidebarNavButton();
             this.sidebarDivider = new System.Windows.Forms.Panel();
             this.contentPanel = new System.Windows.Forms.Panel();
@@ -33,6 +34,8 @@ namespace _801CountdownApp1
             this.textBoxTotalTime = new System.Windows.Forms.TextBox();
             this.comboBoxUnit = new System.Windows.Forms.ComboBox();
             this.checkBoxPPTAuto = new System.Windows.Forms.CheckBox();
+            this.checkBoxSmartPpt = new System.Windows.Forms.CheckBox();
+            this.checkBoxShowTaskbar = new System.Windows.Forms.CheckBox();
             this.groupBox2 = new System.Windows.Forms.GroupBox();
             this.alertLayout = new System.Windows.Forms.TableLayoutPanel();
             this.checkBoxSound = new System.Windows.Forms.CheckBox();
@@ -83,6 +86,8 @@ namespace _801CountdownApp1
             this.labelWebAddress = new System.Windows.Forms.Label();
             this.linkLabel1 = new System.Windows.Forms.LinkLabel();
             this.buttonQr = new System.Windows.Forms.Button();
+            this.groupBoxStatus = new System.Windows.Forms.GroupBox();
+            this.statusLayout = new System.Windows.Forms.TableLayoutPanel();
             this.groupBoxAbout = new System.Windows.Forms.GroupBox();
             this.aboutLayout = new System.Windows.Forms.TableLayoutPanel();
             this.labelAboutName = new System.Windows.Forms.Label();
@@ -123,6 +128,8 @@ namespace _801CountdownApp1
             this.groupBox1.SuspendLayout();
             this.remoteLayout.SuspendLayout();
             this.remotePermissions.SuspendLayout();
+            this.groupBoxStatus.SuspendLayout();
+            this.statusLayout.SuspendLayout();
             this.groupBoxAbout.SuspendLayout();
             this.aboutLayout.SuspendLayout();
             this.devLine.SuspendLayout();
@@ -170,11 +177,13 @@ namespace _801CountdownApp1
             this.sidebarLayout.Controls.Add(this.navAlert, 0, 1);
             this.sidebarLayout.Controls.Add(this.navAppearance, 0, 2);
             this.sidebarLayout.Controls.Add(this.navRemote, 0, 3);
-            this.sidebarLayout.Controls.Add(this.navAbout, 0, 4);
+            this.sidebarLayout.Controls.Add(this.navStatus, 0, 4);
+            this.sidebarLayout.Controls.Add(this.navAbout, 0, 5);
             this.sidebarLayout.Dock = System.Windows.Forms.DockStyle.Fill;
             this.sidebarLayout.Location = new System.Drawing.Point(0, 0);
             this.sidebarLayout.Name = "sidebarLayout";
-            this.sidebarLayout.RowCount = 6;
+            this.sidebarLayout.RowCount = 7;
+            this.sidebarLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.sidebarLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.sidebarLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.sidebarLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -259,22 +268,41 @@ namespace _801CountdownApp1
             this.navRemote.Text = "远控配置";
             this.navRemote.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             this.navRemote.UseVisualStyleBackColor = false;
-            // 
+            //
+            // navStatus
+            //
+            this.navStatus.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.navStatus.BackColor = System.Drawing.Color.Transparent;
+            this.navStatus.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.navStatus.FlatAppearance.BorderSize = 0;
+            this.navStatus.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.navStatus.Font = new System.Drawing.Font("微软雅黑", 10F);
+            this.navStatus.Location = new System.Drawing.Point(0, 160);
+            this.navStatus.Margin = new System.Windows.Forms.Padding(0);
+            this.navStatus.Name = "navStatus";
+            this.navStatus.Padding = new System.Windows.Forms.Padding(14, 0, 8, 0);
+            this.navStatus.Selected = false;
+            this.navStatus.Size = new System.Drawing.Size(170, 40);
+            this.navStatus.TabIndex = 4;
+            this.navStatus.Text = "运行状态";
+            this.navStatus.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.navStatus.UseVisualStyleBackColor = false;
+            //
             // navAbout
-            // 
+            //
             this.navAbout.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
             this.navAbout.BackColor = System.Drawing.Color.Transparent;
             this.navAbout.Cursor = System.Windows.Forms.Cursors.Hand;
             this.navAbout.FlatAppearance.BorderSize = 0;
             this.navAbout.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.navAbout.Font = new System.Drawing.Font("微软雅黑", 10F);
-            this.navAbout.Location = new System.Drawing.Point(0, 160);
+            this.navAbout.Location = new System.Drawing.Point(0, 200);
             this.navAbout.Margin = new System.Windows.Forms.Padding(0);
             this.navAbout.Name = "navAbout";
             this.navAbout.Padding = new System.Windows.Forms.Padding(14, 0, 8, 0);
             this.navAbout.Selected = false;
             this.navAbout.Size = new System.Drawing.Size(170, 40);
-            this.navAbout.TabIndex = 4;
+            this.navAbout.TabIndex = 5;
             this.navAbout.Text = "关于";
             this.navAbout.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             this.navAbout.UseVisualStyleBackColor = false;
@@ -312,12 +340,14 @@ namespace _801CountdownApp1
             this.sectionsLayout.Controls.Add(this.groupBox2, 0, 1);
             this.sectionsLayout.Controls.Add(this.groupBoxAppearance, 0, 2);
             this.sectionsLayout.Controls.Add(this.groupBox1, 0, 3);
-            this.sectionsLayout.Controls.Add(this.groupBoxAbout, 0, 4);
+            this.sectionsLayout.Controls.Add(this.groupBoxStatus, 0, 4);
+            this.sectionsLayout.Controls.Add(this.groupBoxAbout, 0, 5);
             this.sectionsLayout.Dock = System.Windows.Forms.DockStyle.Top;
             this.sectionsLayout.Location = new System.Drawing.Point(0, 0);
             this.sectionsLayout.Name = "sectionsLayout";
             this.sectionsLayout.Padding = new System.Windows.Forms.Padding(14, 12, 14, 12);
-            this.sectionsLayout.RowCount = 5;
+            this.sectionsLayout.RowCount = 6;
+            this.sectionsLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.sectionsLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.sectionsLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.sectionsLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -356,6 +386,8 @@ namespace _801CountdownApp1
             this.basicLayout.Controls.Add(this.textBoxTotalTime, 1, 0);
             this.basicLayout.Controls.Add(this.comboBoxUnit, 2, 0);
             this.basicLayout.Controls.Add(this.checkBoxPPTAuto, 0, 1);
+            this.basicLayout.Controls.Add(this.checkBoxSmartPpt, 3, 1);
+            this.basicLayout.Controls.Add(this.checkBoxShowTaskbar, 0, 2);
             this.basicLayout.Dock = System.Windows.Forms.DockStyle.Fill;
             this.basicLayout.Location = new System.Drawing.Point(8, 32);
             this.basicLayout.Name = "basicLayout";
@@ -406,7 +438,7 @@ namespace _801CountdownApp1
             // checkBoxPPTAuto
             // 
             this.checkBoxPPTAuto.AutoSize = true;
-            this.basicLayout.SetColumnSpan(this.checkBoxPPTAuto, 7);
+            this.basicLayout.SetColumnSpan(this.checkBoxPPTAuto, 3);
             this.checkBoxPPTAuto.Font = new System.Drawing.Font("微软雅黑", 9F, System.Drawing.FontStyle.Bold);
             this.checkBoxPPTAuto.Location = new System.Drawing.Point(8, 53);
             this.checkBoxPPTAuto.Margin = new System.Windows.Forms.Padding(4);
@@ -414,7 +446,31 @@ namespace _801CountdownApp1
             this.checkBoxPPTAuto.Size = new System.Drawing.Size(217, 29);
             this.checkBoxPPTAuto.TabIndex = 5;
             this.checkBoxPPTAuto.Text = "PPT全屏时：自动计时";
-            // 
+            //
+            // checkBoxSmartPpt
+            //
+            this.checkBoxSmartPpt.AutoSize = true;
+            this.basicLayout.SetColumnSpan(this.checkBoxSmartPpt, 4);
+            this.checkBoxSmartPpt.Font = new System.Drawing.Font("微软雅黑", 9F, System.Drawing.FontStyle.Bold);
+            this.checkBoxSmartPpt.Location = new System.Drawing.Point(239, 53);
+            this.checkBoxSmartPpt.Margin = new System.Windows.Forms.Padding(4);
+            this.checkBoxSmartPpt.Name = "checkBoxSmartPpt";
+            this.checkBoxSmartPpt.Size = new System.Drawing.Size(160, 29);
+            this.checkBoxSmartPpt.TabIndex = 6;
+            this.checkBoxSmartPpt.Text = "全屏智能计时";
+            //
+            // checkBoxShowTaskbar
+            //
+            this.checkBoxShowTaskbar.AutoSize = true;
+            this.basicLayout.SetColumnSpan(this.checkBoxShowTaskbar, 7);
+            this.checkBoxShowTaskbar.Font = new System.Drawing.Font("微软雅黑", 9F, System.Drawing.FontStyle.Bold);
+            this.checkBoxShowTaskbar.Location = new System.Drawing.Point(8, 90);
+            this.checkBoxShowTaskbar.Margin = new System.Windows.Forms.Padding(4);
+            this.checkBoxShowTaskbar.Name = "checkBoxShowTaskbar";
+            this.checkBoxShowTaskbar.Size = new System.Drawing.Size(160, 29);
+            this.checkBoxShowTaskbar.TabIndex = 6;
+            this.checkBoxShowTaskbar.Text = "显示在任务栏";
+            //
             // groupBox2
             // 
             this.groupBox2.AutoSize = true;
@@ -596,7 +652,8 @@ namespace _801CountdownApp1
             this.appearanceLayout.Location = new System.Drawing.Point(8, 32);
             this.appearanceLayout.Name = "appearanceLayout";
             this.appearanceLayout.Padding = new System.Windows.Forms.Padding(6);
-            this.appearanceLayout.RowCount = 5;
+            this.appearanceLayout.RowCount = 6;
+            this.appearanceLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.appearanceLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.appearanceLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.appearanceLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -822,7 +879,7 @@ namespace _801CountdownApp1
             this.labelOpacityVal.TabIndex = 39;
             this.labelOpacityVal.Text = "100";
             this.labelOpacityVal.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-            // 
+            //
             // groupBox1
             // 
             this.groupBox1.AutoSize = true;
@@ -1080,6 +1137,38 @@ namespace _801CountdownApp1
             this.buttonQr.UseVisualStyleBackColor = true;
             this.buttonQr.Click += new System.EventHandler(this.buttonQr_Click);
             // 
+            //
+            // groupBoxStatus
+            //
+            this.groupBoxStatus.AutoSize = true;
+            this.groupBoxStatus.Controls.Add(this.statusLayout);
+            this.groupBoxStatus.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.groupBoxStatus.Font = new System.Drawing.Font("微软雅黑", 9F, System.Drawing.FontStyle.Bold);
+            this.groupBoxStatus.Location = new System.Drawing.Point(14, 654);
+            this.groupBoxStatus.Margin = new System.Windows.Forms.Padding(0, 0, 0, 8);
+            this.groupBoxStatus.Name = "groupBoxStatus";
+            this.groupBoxStatus.Padding = new System.Windows.Forms.Padding(8);
+            this.groupBoxStatus.Size = new System.Drawing.Size(485, 150);
+            this.groupBoxStatus.TabIndex = 4;
+            this.groupBoxStatus.TabStop = false;
+            this.groupBoxStatus.Text = "运行状态";
+            this.groupBoxStatus.Visible = false;
+            //
+            // statusLayout
+            //
+            this.statusLayout.AutoSize = true;
+            this.statusLayout.ColumnCount = 2;
+            this.statusLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+            this.statusLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.statusLayout.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.statusLayout.Location = new System.Drawing.Point(8, 32);
+            this.statusLayout.Name = "statusLayout";
+            this.statusLayout.Padding = new System.Windows.Forms.Padding(4, 6, 4, 4);
+            this.statusLayout.RowCount = 1;
+            this.statusLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.statusLayout.Size = new System.Drawing.Size(469, 110);
+            this.statusLayout.TabIndex = 0;
+            //
             // groupBoxAbout
             // 
             this.groupBoxAbout.AutoSize = true;
@@ -1391,6 +1480,10 @@ namespace _801CountdownApp1
             this.remoteLayout.PerformLayout();
             this.remotePermissions.ResumeLayout(false);
             this.remotePermissions.PerformLayout();
+            this.groupBoxStatus.ResumeLayout(false);
+            this.groupBoxStatus.PerformLayout();
+            this.statusLayout.ResumeLayout(false);
+            this.statusLayout.PerformLayout();
             this.groupBoxAbout.ResumeLayout(false);
             this.groupBoxAbout.PerformLayout();
             this.aboutLayout.ResumeLayout(false);
@@ -1413,6 +1506,7 @@ namespace _801CountdownApp1
         private _801CountdownApp1.SidebarNavButton navAlert;
         private _801CountdownApp1.SidebarNavButton navAppearance;
         private _801CountdownApp1.SidebarNavButton navRemote;
+        private _801CountdownApp1.SidebarNavButton navStatus;
         private _801CountdownApp1.SidebarNavButton navAbout;
         private System.Windows.Forms.Panel sidebarDivider;
         private System.Windows.Forms.Panel contentPanel;
@@ -1426,6 +1520,8 @@ namespace _801CountdownApp1
         private System.Windows.Forms.TrackBar trackBarOpacity;
         private System.Windows.Forms.Label labelOpacityVal;
         private System.Windows.Forms.CheckBox checkBoxPPTAuto;
+        private System.Windows.Forms.CheckBox checkBoxSmartPpt;
+        private System.Windows.Forms.CheckBox checkBoxShowTaskbar;
         private System.Windows.Forms.GroupBox groupBox2;
         private System.Windows.Forms.TableLayoutPanel alertLayout;
         private System.Windows.Forms.CheckBox checkBoxSound;
@@ -1476,6 +1572,8 @@ namespace _801CountdownApp1
         private System.Windows.Forms.LinkLabel linkLabelHelp;
         private System.Windows.Forms.GroupBox groupBoxAbout;
         private System.Windows.Forms.TableLayoutPanel aboutLayout;
+        private System.Windows.Forms.GroupBox groupBoxStatus;
+        private System.Windows.Forms.TableLayoutPanel statusLayout;
         private System.Windows.Forms.Label labelAboutName;
         private System.Windows.Forms.Label labelAboutNameVal;
         private System.Windows.Forms.Label labelAboutVersion;

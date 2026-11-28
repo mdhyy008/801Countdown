@@ -35,16 +35,16 @@ namespace _801CountdownApp1
             this.MinimizeBox = false;
             this.MaximizeBox = false;
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
-            this.ClientSize = new System.Drawing.Size(620, 242);
+            this.ClientSize = new System.Drawing.Size(620, 316);
             this.Name = "Form4";
             this.Text = "样式选择";
             int cols = 4;
-            int total = 7;
+            int total = 8;
             int cellW = 140;
             int cellH = 96;
             int gap = 10;
             int marginX = (this.ClientSize.Width - cols * cellW - (cols - 1) * gap) / 2;
-            int marginY = (this.ClientSize.Height - 2 * cellH - gap) / 2;
+            int marginY = 18;
             this.stylePanels = new System.Windows.Forms.Panel[total];
             for (int i = 0; i < total; i++)
             {

@@ -378,6 +378,32 @@ body {
 .btn-start:hover:not(:disabled) { background: var(--color-dark); }
 .btn-sm { padding: 8px 14px; font-size: 12px; min-width: 56px; flex: 0 1 auto; }
 
+/* ── 放映软件列表 ── */
+.presenter-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.presenter-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border: 2px solid var(--color-black);
+  background: var(--color-white); cursor: pointer;
+  transition: var(--transition-fast);
+}
+.presenter-item.selected { background: var(--color-black); color: var(--color-white); }
+.presenter-item.disabled { opacity: .35; cursor: not-allowed; }
+.presenter-radio {
+  flex-shrink: 0; width: 14px; height: 14px;
+  border: 2px solid currentColor; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+.presenter-item.selected .presenter-radio::after {
+  content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
+.presenter-name { font-size: 13px; font-weight: 700; letter-spacing: 0.5px; flex-shrink: 0; }
+.presenter-title {
+  font-size: 11px; color: var(--color-gray);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.presenter-item.selected .presenter-title { color: var(--color-light); }
+.presenter-empty { padding: 4px 2px; font-size: 12px; color: var(--color-gray-light); }
+
 /* ── 时间设定 ── */
 .time-set-body { padding: 2px 0; }
 .time-input-group {
@@ -692,7 +718,7 @@ body {
 <div class="container">
   <div class="header">
     <nav class="topnav">
-      <span class="topnav-title">801 倒计时</span>
+      <span class="topnav-title">801倒计时控制器</span>
       <button class="menu-btn" type="button" onclick="toggleMenu(event)" aria-label="菜单">
         <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true">
           <rect width="16" height="2" fill="#000"></rect>
@@ -703,6 +729,7 @@ body {
       <div class="menu-panel" id="menuPanel">
         <button class="menu-item" type="button" id="menuPresenter" onclick="openPresenter()">翻页笔</button>
         <button class="menu-item" type="button" id="menuDocPreview" onclick="openDocPreview()">文档预览</button>
+        <button class="menu-item" type="button" id="menuTimeMonitor" onclick="window.open('/monitor', '_blank')">时间监看</button>
       </div>
     </nav>
     <p class="host-info">{{hostInfo}}</p>
@@ -784,6 +811,7 @@ body {
   <!-- Presentation -->
   <div class="card" id="presentationCard">
     <div class="card-title" id="titlePresentation">放映</div>
+    <div class="presenter-list" id="presenterList"></div>
     <div class="btn-row">
       <button class="btn" id="btnStartShow" onclick="confirmStartShow()" style="flex:1;">全屏放映</button>
       <button class="btn" id="btnCloseShow" onclick="confirmCloseShow()" style="flex:1;">关闭放映软件</button>
@@ -1024,8 +1052,8 @@ function api(url, opts) {
   });
 }
 
-function doAction(path) {
-  api(path, { method: 'POST' }).catch(() => {});
+function doAction(path, body) {
+  api(path, { method: 'POST', body: body == null ? undefined : body }).catch(() => {});
 }
 
 function toggleMenu(ev) {
@@ -1653,12 +1681,71 @@ function acceptConfirm() {
   if (action) action();
 }
 
+let presenterApps = [];
+let presenterAllowed = true;
+let selectedPresenterKey = null;
+let presenterRenderSig = '';
+
+function presenterKey(app) {
+  return app.kind + ':' + app.id;
+}
+
+function selectedPresenter() {
+  return presenterApps.find(a => presenterKey(a) === selectedPresenterKey) || null;
+}
+
+function syncPresenters(apps, allowed) {
+  presenterApps = Array.isArray(apps) ? apps : [];
+  presenterAllowed = allowed;
+  if (!presenterApps.some(a => presenterKey(a) === selectedPresenterKey)) {
+    selectedPresenterKey = presenterApps.length ? presenterKey(presenterApps[0]) : null;
+  }
+  const sig = JSON.stringify([presenterApps, presenterAllowed, selectedPresenterKey]);
+  if (sig === presenterRenderSig) return;
+  presenterRenderSig = sig;
+
+  const list = document.getElementById('presenterList');
+  list.innerHTML = '';
+  if (!presenterApps.length) {
+    const empty = document.createElement('div');
+    empty.className = 'presenter-empty';
+    empty.textContent = '未检测到放映软件';
+    list.appendChild(empty);
+    return;
+  }
+  presenterApps.forEach(app => {
+    const selected = presenterKey(app) === selectedPresenterKey;
+    const item = document.createElement('div');
+    item.className = 'presenter-item' + (selected ? ' selected' : '') + (presenterAllowed ? '' : ' disabled');
+    const radio = document.createElement('span');
+    radio.className = 'presenter-radio';
+    const name = document.createElement('span');
+    name.className = 'presenter-name';
+    name.textContent = app.name;
+    item.appendChild(radio);
+    item.appendChild(name);
+    if (app.title && app.title !== app.name) {
+      const title = document.createElement('span');
+      title.className = 'presenter-title';
+      title.textContent = app.title;
+      item.appendChild(title);
+    }
+    if (presenterAllowed) {
+      item.onclick = () => {
+        selectedPresenterKey = presenterKey(app);
+        syncPresenters(presenterApps, presenterAllowed);
+      };
+    }
+    list.appendChild(item);
+  });
+}
+
 function confirmStartShow() {
-  const app = lastStatus && lastStatus.presentationApp;
+  const app = selectedPresenter();
   if (app) {
     showConfirm('全屏放映',
-      '目标软件：' + app + '。将让该软件进入全屏放映，确认继续？',
-      () => doAction('/startshow'));
+      '目标软件：' + app.name + '。将让该软件进入全屏放映，确认继续？',
+      () => doAction('/startshow', app.kind));
   } else {
     showConfirm('全屏放映',
       '未检测到正在运行的 PowerPoint 或 WPS 演示，暂时无法开始放映。',
@@ -1892,9 +1979,13 @@ function updateStatus() {
     }
 
     const canPresentation = data.permPresentation === 1;
-    document.getElementById('btnStartShow').disabled = !canPresentation;
-    document.getElementById('btnCloseShow').disabled = !canPresentation;
+    const slideShowActive = data.slideShowActive === true;
+    const hasPresentationApps = Array.isArray(data.presentationApps) && data.presentationApps.length > 0;
+    // 已在全屏放映时「全屏放映」置灰；不在放映时「关闭放映软件」置灰
+    document.getElementById('btnStartShow').disabled = !canPresentation || slideShowActive || !hasPresentationApps;
+    document.getElementById('btnCloseShow').disabled = !canPresentation || !slideShowActive;
     setTitleDisabled('titlePresentation', !canPresentation);
+    syncPresenters(data.presentationApps, canPresentation);
 
     const presenterMenuItem = document.getElementById('menuPresenter');
     presenterMenuItem.disabled = !canPresentation;

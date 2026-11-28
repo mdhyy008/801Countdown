@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>时间监看</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: #000; overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none;
+  }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
+  }
+  .stage { display: flex; align-items: center; justify-content: center; transform-origin: center center; }
+  .card {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box; text-align: center; white-space: pre-line;
+    line-height: 1.15; font-variant-numeric: tabular-nums;
+  }
+  .card-text { position: relative; z-index: 1; }
+  .card.style-neon::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    border-radius: inherit;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,.14) 0 1px, transparent 1px 4px);
+  }
+  .card.style-outline::after {
+    content: ''; position: absolute; inset: 6px; pointer-events: none;
+    border: 1px solid var(--mon-inner, rgba(255,255,255,.5));
+  }
+  .login {
+    position: fixed; inset: 0; z-index: 10; display: none;
+    align-items: center; justify-content: center; background: #000; padding: 24px;
+  }
+  .login.show { display: flex; }
+  .login-box { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 12px; }
+  .login-box input {
+    padding: 12px 14px; font-size: 16px; color: #fff; background: #111;
+    border: 2px solid #fff; outline: none; font-family: inherit;
+  }
+  .login-box button {
+    padding: 12px 14px; font-size: 16px; font-weight: 700; cursor: pointer;
+    background: #fff; color: #000; border: 2px solid #fff; font-family: inherit;
+  }
+  .login-error { color: #fff; font-size: 13px; min-height: 16px; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="card style-default" id="card">
+    <div class="card-text" id="cardText">--:--</div>
+  </div>
+</div>
+
+<div class="login" id="login">
+  <form class="login-box" id="loginForm">
+    <input type="password" id="loginPassword" placeholder="访问密码" autocomplete="current-password">
+    <div class="login-error" id="loginError"></div>
+    <button type="submit">进入</button>
+  </form>
+</div>
+
+<script>
+(function () {
+  var styleNames = ['default', 'rounded', 'pill', 'neon', 'gradient', 'outline', 'transparent'];
+  var card = document.getElementById('card');
+  var cardText = document.getElementById('cardText');
+  var stage = document.getElementById('stage');
+  var login = document.getElementById('login');
+  var loginForm = document.getElementById('loginForm');
+  var loginError = document.getElementById('loginError');
+  var current = null;
+
+  function argb(v) {
+    v = v >>> 0;
+    return { a: v >>> 24, r: (v >>> 16) & 255, g: (v >>> 8) & 255, b: v & 255 };
+  }
+
+  function css(c, alpha) {
+    var a = alpha == null ? c.a / 255 : alpha;
+    return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
+  }
+
+  function shade(c, d) {
+    return {
+      a: c.a,
+      r: Math.max(0, Math.min(255, c.r + d)),
+      g: Math.max(0, Math.min(255, c.g + d)),
+      b: Math.max(0, Math.min(255, c.b + d))
+    };
+  }
+
+  function mix(a, b, t) {
+    t = Math.max(0, Math.min(1, t));
+    return {
+      a: a.a,
+      r: Math.round(a.r + (b.r - a.r) * t),
+      g: Math.round(a.g + (b.g - a.g) * t),
+      b: Math.round(a.b + (b.b - a.b) * t)
+    };
+  }
+
+  function fit() {
+    if (!current) return;
+    var w = current.displayWidth | 0;
+    var h = current.displayHeight | 0;
+    if (w <= 0 || h <= 0) { stage.style.transform = ''; return; }
+    var scale = Math.min((window.innerWidth - 24) / w, (window.innerHeight - 24) / h);
+    if (!isFinite(scale) || scale <= 0) scale = 1;
+    stage.style.transform = 'scale(' + scale + ')';
+  }
+
+  function render(d) {
+    current = d;
+    var kind = Math.max(0, Math.min(styleNames.length - 1, d.displayStyle | 0));
+    card.className = 'card style-' + styleNames[kind];
+    cardText.textContent = d.displayText || '--:--';
+
+    var fg = argb(d.displayForeColor);
+    var bg = argb(d.displayBackColor);
+    var fgCss = css(fg);
+    var w = Math.max(1, d.displayWidth | 0);
+    var h = Math.max(1, d.displayHeight | 0);
+
+    card.style.fontFamily = '"' + (d.displayFontFamily || 'Microsoft YaHei') + '", "Microsoft YaHei", sans-serif';
+    card.style.fontSize = Math.max(1, d.displayFontSize | 0) + 'px';
+    card.style.color = fgCss;
+    card.style.opacity = Math.max(0.1, Math.min(1, (d.opacity || 250) / 250));
+    card.style.background = css(bg);
+    card.style.border = '0';
+    card.style.borderRadius = '';
+    card.style.boxShadow = 'none';
+    card.style.textShadow = 'none';
+    card.style.setProperty('--mon-inner', css(fg, 0.6 * fg.a / 255));
+
+    // 尺寸完全取自客户端窗口，网页只做等比放大，宽高比与客户端一致
+    card.style.width = w + 'px';
+    card.style.height = h + 'px';
+
+    var fs = d.displayFontStyle | 0;
+    card.style.fontWeight = (fs & 1) ? '700' : '400';
+    card.style.fontStyle = (fs & 2) ? 'italic' : 'normal';
+    card.style.textDecoration = (fs & 4) ? 'underline' : ((fs & 8) ? 'line-through' : 'none');
+
+    var radius = 0;
+    if (kind === 1) {
+      radius = Math.min(16, Math.min(w, h) / 3);
+      card.style.borderRadius = radius + 'px';
+    } else if (kind === 2) {
+      card.style.borderRadius = (h / 2) + 'px';
+    } else if (kind === 3) {
+      radius = Math.min(14, h / 3);
+      card.style.borderRadius = radius + 'px';
+      card.style.background = css(mix(bg, { a: 255, r: 0, g: 0, b: 0 }, 0.62));
+      card.style.border = '2px solid ' + fgCss;
+      card.style.boxShadow = '0 0 10px ' + css(fg, 0.45) + ', 0 0 28px ' + css(fg, 0.18);
+      card.style.textShadow = '0 0 6px ' + css(fg, 0.8) + ', 0 0 16px ' + css(fg, 0.35);
+    } else if (kind === 4) {
+      radius = Math.min(12, h / 3);
+      card.style.borderRadius = radius + 'px';
+      card.style.background = 'linear-gradient(45deg,' + css(shade(bg, 38)) + ',' + css(shade(bg, -42)) + ')';
+    } else if (kind === 5) {
+      card.style.borderRadius = '0';
+      card.style.border = '3px solid ' + fgCss;
+    } else if (kind === 6) {
+      card.style.background = 'transparent';
+    }
+
+    fit();
+  }
+
+  function showLogin() {
+    login.classList.add('show');
+  }
+
+  function hideLogin() {
+    login.classList.remove('show');
+    loginError.textContent = '';
+  }
+
+  function poll() {
+    fetch('/status', { cache: 'no-store' }).then(function (r) {
+      if (r.status === 401) {
+        showLogin();
+        throw new Error('auth');
+      }
+      if (!r.ok) throw new Error('http');
+      return r.json();
+    }).then(function (d) {
+      hideLogin();
+      render(d);
+    }).catch(function () { });
+  }
+
+  loginForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var pwd = document.getElementById('loginPassword').value;
+    fetch('/login', { method: 'POST', body: pwd }).then(function (r) {
+      if (r.status === 204) {
+        hideLogin();
+        poll();
+      } else {
+        loginError.textContent = '密码错误';
+      }
+    }).catch(function () {
+      loginError.textContent = '网络错误';
+    });
+  });
+
+  window.addEventListener('resize', fit);
+  poll();
+  setInterval(poll, 1000);
+})();
+</script>
+</body>
+</html>

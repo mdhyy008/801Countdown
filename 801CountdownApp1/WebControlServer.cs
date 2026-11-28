@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -26,6 +27,7 @@ namespace _801CountdownApp1
         private readonly HttpListener _listener;
         private readonly Thread _serverThread;
         public string LastError { get; private set; }
+        public bool IsRunning { get; private set; }
 
         public WebControlServer(Form1 form1, int port)
         {
@@ -49,11 +51,13 @@ namespace _801CountdownApp1
                 return false;
             }
             _serverThread.Start();
+            IsRunning = true;
             return true;
         }
 
         public void Stop()
         {
+            IsRunning = false;
             try { _listener.Stop(); } catch { }
             try { _listener.Close(); } catch { }
         }
@@ -118,7 +122,8 @@ namespace _801CountdownApp1
                     return;
                 }
                 // 页面本身允许加载（未登录时由前端弹出登录框），其余请求一律校验
-                bool isPageRequest = context.Request.HttpMethod == "GET" && (path == "/" || path.Length == 0);
+                bool isPageRequest = context.Request.HttpMethod == "GET"
+                    && (path == "/" || path.Length == 0 || path == "/monitor" || path == "/monitor.html");
                 if (!isPageRequest && !IsAuthorized(context.Request))
                 {
                     context.Response.StatusCode = 401;
@@ -146,6 +151,29 @@ namespace _801CountdownApp1
                     bool allowNegative = _form1.IsAllowNegativeEnabled();
                     bool pureSlide = _form1.IsPureSlideModeEnabled();
                     string slideInfo = _form1.GetLastSlideInfo();
+                    // 网页「时间监看」：与客户端当前显示保持一致
+                    string displayText = "";
+                    string displayFontFamily = "";
+                    int displayFore = 0, displayBack = 0, displayFontSize = 16;
+                    int displayFontStyle = 0, displayStyleKind = 0, displayPadding = 16;
+                    int displayWidth = 0, displayHeight = 0;
+                    try
+                    {
+                        _form1.Invoke(new Action(() =>
+                        {
+                            displayText = _form1.GetDisplayText();
+                            displayFore = _form1.GetDisplayForeColor();
+                            displayBack = _form1.GetDisplayBackColor();
+                            displayFontFamily = _form1.GetDisplayFontFamily();
+                            displayFontSize = _form1.GetDisplayFontSizePx();
+                            displayFontStyle = _form1.GetDisplayFontStyle();
+                            displayStyleKind = _form1.GetCountdownStyleKind();
+                            displayPadding = _form1.GetPaddingValue();
+                            displayWidth = _form1.GetDisplayWidth();
+                            displayHeight = _form1.GetDisplayHeight();
+                        }));
+                    }
+                    catch { }
                     // 读取权限设置
                     var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\\801CountdownApp1");
                     int setTime = key?.GetValue("SetTime") is int v1 ? v1 : 1;
@@ -158,7 +186,25 @@ namespace _801CountdownApp1
                     int permDocPreview = key?.GetValue("RemoteDocPreview") is int v8 ? v8 : 1;
                     key?.Close();
                     string fgInfo = _form1.GetForegroundAppInfo();
-                    string presentationApp = _form1.GetPresentationAppName();
+                    bool slideShowActive = _form1.IsSlideShowPresenting();
+                    List<Form1.PresentationAppInfo> presentationApps = _form1.GetPresentationApps();
+                    bool hasPpt = presentationApps.Exists(a => a.Kind == "powerpoint");
+                    bool hasWps = presentationApps.Exists(a => a.Kind == "wps");
+                    string presentationApp = hasPpt && hasWps ? "Microsoft PowerPoint 和 WPS 演示"
+                        : hasPpt ? "Microsoft PowerPoint"
+                        : hasWps ? "WPS 演示"
+                        : "";
+                    var appsJson = new StringBuilder("[");
+                    for (int i = 0; i < presentationApps.Count; i++)
+                    {
+                        var app = presentationApps[i];
+                        if (i > 0) appsJson.Append(',');
+                        appsJson.Append("{\"id\":").Append(app.ProcessId)
+                            .Append(",\"kind\":\"").Append(EscapeJson(app.Kind))
+                            .Append("\",\"name\":\"").Append(EscapeJson(app.Name))
+                            .Append("\",\"title\":\"").Append(EscapeJson(app.Title)).Append("\"}");
+                    }
+                    appsJson.Append(']');
                     // 通过 UI 线程获取屏幕信息，避免跨线程问题
                     int screenCount = 1;
                     int screenIndex = 1;
@@ -172,7 +218,7 @@ namespace _801CountdownApp1
                         }));
                     }
                     catch { }
-                    string json =$"{{\"state\":\"{EscapeJson(state)}\",\"seconds\":{seconds},\"totalSeconds\":{totalSec},\"minutes\":{minutes},\"isRunning\":{(isRunning ? "true" : "false")},\"showTimer\":{(showTimer ? "true" : "false")},\"flash3\":{(flash3 ? "true" : "false")},\"pptAuto\":{(pptAuto ? "true" : "false")},\"showSlideInfo\":{(showSlideInfo ? "true" : "false")},\"sound\":{(sound ? "true" : "false")},\"opacity\":{opacityVal},\"fontSize\":{fontSize},\"allowNegative\":{(allowNegative ? "true" : "false")},\"pureSlide\":{(pureSlide ? "true" : "false")},\"slideInfo\":\"{EscapeJson(slideInfo)}\",\"setTime\":{setTime},\"startPauseReset\":{startPauseReset},\"permWindow\":{permWindow},\"permAppearance\":{permAppearance},\"permFlashSound\":{permFlashSound},\"permSettings\":{permSettings},\"permPresentation\":{permPresentation},\"permDocPreview\":{permDocPreview},\"presentationApp\":\"{EscapeJson(presentationApp)}\",\"foregroundInfo\":\"{EscapeJson(fgInfo)}\",\"screenCount\":{screenCount},\"screenIndex\":{screenIndex}}}";
+                    string json =$"{{\"state\":\"{EscapeJson(state)}\",\"seconds\":{seconds},\"totalSeconds\":{totalSec},\"minutes\":{minutes},\"isRunning\":{(isRunning ? "true" : "false")},\"showTimer\":{(showTimer ? "true" : "false")},\"flash3\":{(flash3 ? "true" : "false")},\"pptAuto\":{(pptAuto ? "true" : "false")},\"showSlideInfo\":{(showSlideInfo ? "true" : "false")},\"sound\":{(sound ? "true" : "false")},\"opacity\":{opacityVal},\"fontSize\":{fontSize},\"allowNegative\":{(allowNegative ? "true" : "false")},\"pureSlide\":{(pureSlide ? "true" : "false")},\"slideInfo\":\"{EscapeJson(slideInfo)}\",\"displayText\":\"{EscapeJson(displayText)}\",\"displayForeColor\":{displayFore},\"displayBackColor\":{displayBack},\"displayFontFamily\":\"{EscapeJson(displayFontFamily)}\",\"displayFontSize\":{displayFontSize},\"displayFontStyle\":{displayFontStyle},\"displayStyle\":{displayStyleKind},\"displayPadding\":{displayPadding},\"displayWidth\":{displayWidth},\"displayHeight\":{displayHeight},\"setTime\":{setTime},\"startPauseReset\":{startPauseReset},\"permWindow\":{permWindow},\"permAppearance\":{permAppearance},\"permFlashSound\":{permFlashSound},\"permSettings\":{permSettings},\"permPresentation\":{permPresentation},\"permDocPreview\":{permDocPreview},\"presentationApp\":\"{EscapeJson(presentationApp)}\",\"slideShowActive\":{(slideShowActive ? "true" : "false")},\"presentationApps\":{appsJson},\"foregroundInfo\":\"{EscapeJson(fgInfo)}\",\"screenCount\":{screenCount},\"screenIndex\":{screenIndex}}}";
                     byte[] buffff = Encoding.UTF8.GetBytes(json);
                     context.Response.ContentType = "application/json; charset=utf-8";
                     context.Response.AddHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -199,7 +245,7 @@ namespace _801CountdownApp1
                         }
                         else if (path == "/reset")
                         {
-                            if (canControl) _form1.Invoke(new Action(_form1.ResetTimeFromRegistry));
+                            if (canControl) _form1.Invoke(new Action(_form1.ManualReset));
                         }
                         else if (path == "/flash")
                         {
@@ -295,7 +341,8 @@ namespace _801CountdownApp1
                         }
                         else if (path == "/startshow")
                         {
-                            if (canPresentation) _form1.Invoke(new Action(_form1.StartSlideShow));
+                            string target = body.Trim();
+                            if (canPresentation) _form1.Invoke(new Action(() => _form1.StartSlideShow(target)));
                         }
                         else if (path == "/closeshow")
                         {
@@ -500,6 +547,23 @@ namespace _801CountdownApp1
                     context.Response.AddHeader("Cache-Control", "no-store");
                     context.Response.ContentLength64 = hdImage.Length;
                     context.Response.OutputStream.Write(hdImage, 0, hdImage.Length);
+                    context.Response.Close();
+                    return;
+                }
+                if (context.Request.HttpMethod == "GET" && (path == "/monitor" || path == "/monitor.html"))
+                {
+                    string monitorFile = System.IO.Path.Combine(Application.StartupPath, "monitor.html");
+                    if (!System.IO.File.Exists(monitorFile))
+                    {
+                        context.Response.StatusCode = 404;
+                        context.Response.Close();
+                        return;
+                    }
+                    byte[] monitorBuf = Encoding.UTF8.GetBytes(System.IO.File.ReadAllText(monitorFile, Encoding.UTF8));
+                    context.Response.ContentType = "text/html; charset=utf-8";
+                    context.Response.AddHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+                    context.Response.ContentLength64 = monitorBuf.Length;
+                    context.Response.OutputStream.Write(monitorBuf, 0, monitorBuf.Length);
                     context.Response.Close();
                     return;
                 }
