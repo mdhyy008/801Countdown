@@ -343,7 +343,9 @@ namespace _801CountdownApp1
                 if (showSlideInfo != null) checkBoxShowSlideInfo.Checked = ((int)showSlideInfo) == 1;
                 if (sound != null) checkBoxSound.Checked = ((int)sound) == 1;
                 if (foreColor != null) textBoxForeColor.Text = ColorTranslator.ToHtml(Color.FromArgb((int)foreColor));
+                else textBoxForeColor.Text = "White";
                 if (backColor != null) textBoxBackColor.Text = ColorTranslator.ToHtml(Color.FromArgb((int)backColor));
+                else textBoxBackColor.Text = "Black";
                 if (flash != null) checkBox2.Checked = ((int)flash) == 1;
                 if (fontFamily != null && fontSize != null && fontStyle != null)
                 {

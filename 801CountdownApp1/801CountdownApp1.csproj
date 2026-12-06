@@ -139,6 +139,9 @@
     <Content Include="webcontrol.html">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
+    <Content Include="bootstrap.min.css">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
     <Content Include="monitor.html">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>

@@ -14,7 +14,7 @@ namespace _801CountdownApp1
         private CountdownStyleKind currentStyle;
         private BackgroundImageMode imageMode = BackgroundImageMode.Fit;
         private Color foreColor = Color.White;
-        private Color backColor = Color.Red;
+        private Color backColor = Color.Black;
         private Image customImage;
         private System.IO.MemoryStream customImageStream;
         private ComboBox modeCombo;

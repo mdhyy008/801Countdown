@@ -727,7 +727,8 @@ namespace _801CountdownApp1
 
         private void ResetMenuItem_Click(object sender, EventArgs e)
         {
-            manualOverride = true;
+            // 重置表示重新准备计时，不阻止全屏自动计时接管
+            manualOverride = false;
             timer1.Stop();
             isCountingDown = false;
             ResetTimeFromRegistry();
@@ -736,7 +737,7 @@ namespace _801CountdownApp1
         // 远控网页的手动重置：与窗口内重置同等对待
         public void ManualReset()
         {
-            manualOverride = true;
+            manualOverride = false;
             ResetTimeFromRegistry();
         }
 
@@ -904,7 +905,7 @@ namespace _801CountdownApp1
                 }
                 else
                 {
-                    this.BackColor = Color.Red;
+                    this.BackColor = Color.Black;
                 }
                 if (fontFamily != null && fontSize != null && fontStyle != null)
                 {
@@ -972,7 +973,7 @@ namespace _801CountdownApp1
             else
             {
                 centerLabel.ForeColor = Color.White;
-                this.BackColor = Color.Red;
+                this.BackColor = Color.Black;
                 paddingValue = 16;
                 ApplyStyle(CountdownStyleKind.Default);
                 UpdateSlideToolTip();
@@ -1115,6 +1116,8 @@ namespace _801CountdownApp1
                     pptWasFullscreen = false;
                     cachedTotalSlides = null;
                     ResetComSampleState();
+                    // 退出放映即本次放映结束：重新允许下一场全屏自动计时
+                    manualOverride = false;
                     // 智能计时：退出全屏可能只是误触，继续计时不重置
                     if (pptAutoEnabled && !smartActive) StopAndResetTimer();
                 }

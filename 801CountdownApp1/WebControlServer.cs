@@ -123,7 +123,7 @@ namespace _801CountdownApp1
                 }
                 // 页面本身允许加载（未登录时由前端弹出登录框），其余请求一律校验
                 bool isPageRequest = context.Request.HttpMethod == "GET"
-                    && (path == "/" || path.Length == 0 || path == "/monitor" || path == "/monitor.html");
+                    && (path == "/" || path.Length == 0 || path == "/monitor" || path == "/monitor.html" || path == "/bootstrap.min.css");
                 if (!isPageRequest && !IsAuthorized(context.Request))
                 {
                     context.Response.StatusCode = 401;
@@ -547,6 +547,23 @@ namespace _801CountdownApp1
                     context.Response.AddHeader("Cache-Control", "no-store");
                     context.Response.ContentLength64 = hdImage.Length;
                     context.Response.OutputStream.Write(hdImage, 0, hdImage.Length);
+                    context.Response.Close();
+                    return;
+                }
+                if (context.Request.HttpMethod == "GET" && path == "/bootstrap.min.css")
+                {
+                    string cssFile = System.IO.Path.Combine(Application.StartupPath, "bootstrap.min.css");
+                    if (!System.IO.File.Exists(cssFile))
+                    {
+                        context.Response.StatusCode = 404;
+                        context.Response.Close();
+                        return;
+                    }
+                    byte[] cssBuf = System.IO.File.ReadAllBytes(cssFile);
+                    context.Response.ContentType = "text/css; charset=utf-8";
+                    context.Response.AddHeader("Cache-Control", "public, max-age=604800");
+                    context.Response.ContentLength64 = cssBuf.Length;
+                    context.Response.OutputStream.Write(cssBuf, 0, cssBuf.Length);
                     context.Response.Close();
                     return;
                 }
